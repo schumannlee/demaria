@@ -1,11 +1,13 @@
-name: Deploy GestaoOS via FTP
+name: CI GestaoOS - Build Check
 
 on:
   push:
     branches: [ "feature/setup-arquitetura-db" ]
+  pull_request:
+    branches: [ "feature/setup-arquitetura-db" ]
 
 jobs:
-  build-and-deploy:
+  build:
     runs-on: windows-latest
 
     steps:
@@ -20,17 +22,5 @@ jobs:
     - name: Restaurar dependências
       run: dotnet restore GestaoOS.sln
 
-    - name: Build do Projeto
+    - name: Build do Projeto (Verificação)
       run: dotnet build GestaoOS.sln --configuration Release --no-restore
-
-    - name: Publicar Projeto UI
-      run: dotnet publish src/GestaoOS.UI/GestaoOS.UI.csproj -c Release -o ./publish
-
-    - name: Deploy FTP
-      uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-      with:
-        server: ${{ secrets.FTP_SERVER }}
-        username: ${{ secrets.FTP_USERNAME }}
-        password: ${{ secrets.FTP_PASSWORD }}
-        local-dir: ./publish/
-        server-dir: /www/demaria/ # Ajuste o diretório de destino conforme necessário
