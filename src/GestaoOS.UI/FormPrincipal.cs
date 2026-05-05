@@ -14,19 +14,18 @@ namespace GestaoOS.UI
 
             var menu = new MenuStrip();
             var mnuCadastros = new ToolStripMenuItem("Cadastros");
-            var mnuClientes = new ToolStripMenuItem("Clientes", null, (s, e) => MessageBox.Show("Em breve: Tela de Clientes"));
-            var mnuServicos = new ToolStripMenuItem("Serviços", null, (s, e) => MessageBox.Show("Em breve: Tela de Serviços"));
             
-            var mnuOperacoes = new ToolStripMenuItem("Operações");
-            var mnuOS = new ToolStripMenuItem("Ordens de Serviço", null, (s, e) => MessageBox.Show("Em breve: Tela de OS"));
-
+            // Vinculando a abertura do formulário de clientes aqui
+            var mnuClientes = new ToolStripMenuItem("Clientes", null, (s, e) => 
+            {
+                using (var frm = new FormClientes())
+                {
+                    frm.ShowDialog();
+                }
+            });
+            
             mnuCadastros.DropDownItems.Add(mnuClientes);
-            mnuCadastros.DropDownItems.Add(mnuServicos);
-            mnuOperacoes.DropDownItems.Add(mnuOS);
             menu.Items.Add(mnuCadastros);
-            menu.Items.Add(mnuOperacoes);
-
-            this.MainMenuStrip = menu;
             this.Controls.Add(menu);
         }
     }
