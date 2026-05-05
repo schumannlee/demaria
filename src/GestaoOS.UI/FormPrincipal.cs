@@ -14,7 +14,7 @@ namespace GestaoOS.UI
 
             var menu = new MenuStrip();
 
-            // Menu de Cadastros
+            // --- Menu de Cadastros ---
             var mnuCadastros = new ToolStripMenuItem("Cadastros");
             
             var mnuClientes = new ToolStripMenuItem("Clientes", null, (s, e) => 
@@ -25,14 +25,21 @@ namespace GestaoOS.UI
                 }
             });
 
-            // Adicionaremos a chamada para Serviços futuramente aqui
-            mnuCadastros.DropDownItems.Add(mnuClientes);
+            var mnuServicos = new ToolStripMenuItem("Serviços", null, (s, e) => 
+            {
+                using (var frm = new FormServicos())
+                {
+                    frm.ShowDialog();
+                }
+            });
 
-            // Menu de Operações
+            mnuCadastros.DropDownItems.Add(mnuClientes);
+            mnuCadastros.DropDownItems.Add(mnuServicos);
+
+            // --- Menu de Operações ---
             var mnuOperacoes = new ToolStripMenuItem("Operações");
             var mnuOS = new ToolStripMenuItem("Ordens de Serviço", null, (s, e) => 
             {
-                // Agora aponta para a Listagem, que por sua vez chama o lançamento
                 using (var frm = new FormListagemOS()) 
                 {
                     frm.ShowDialog();
@@ -40,6 +47,7 @@ namespace GestaoOS.UI
             });
             mnuOperacoes.DropDownItems.Add(mnuOS);
 
+            // Adicionando itens ao MenuStrip
             menu.Items.Add(mnuCadastros);
             menu.Items.Add(mnuOperacoes);
 
