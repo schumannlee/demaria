@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using GestaoOS.Entities;
 using GestaoOS.Repositories.Interfaces;
@@ -7,39 +8,95 @@ namespace GestaoOS.Services
 {
     public class OrdemServicoService
     {
-        private readonly IOrdemServicoRepository _osRepository;
-        private readonly IClienteRepository _clienteRepository;
+        private readonly IOrdemServicoRepository _osRepo;
+        private readonly IClienteRepository _clienteRepo;
+        private readonly IServicoRepository _servicoRepo;
 
-        public OrdemServicoService(IOrdemServicoRepository osRepository, IClienteRepository clienteRepository)
+        public OrdemServicoService(
+            IOrdemServicoRepository osRepo, 
+            IClienteRepository clienteRepo,
+            IServicoRepository servicoRepo)
         {
-            _osRepository = osRepository;
-            _clienteRepository = clienteRepository;
+            _osRepo = osRepo;
+            _clienteRepo = clienteRepo;
+            _servicoRepo = servicoRepo;
         }
 
-        public void ProcessarESalvar(OrdemServico os, string usuario)
+        public void Salvar(OrdemServico os)
         {
-            // 1. Validação de Regra de Negócio: Cliente Ativo
-            var cliente = _clienteRepository.ObterPorId(os.ClienteId);
-            if (cliente == null || !cliente.Ativo)
-                throw new Exception("Não é possível gerar OS para um cliente inativo ou inexistente.");
+            // Na ausência de um sistema de identidade, usamos "SISTEMA" para a auditoria
+            ProcessarESalvar(os, "SISTEMA");
+        }
 
-            // 2. Validação: Mínimo de 1 item (Requisito 4.4)
+        public void ProcessarESalvar(OrdemServico os, string usuarioLogado)
+        {
+            // 1. Validações de Integridade
+            if (os.ClienteId <= 0)
+                throw new ArgumentException("Um cliente válido deve ser selecionado.");
+
             if (os.Itens == null || !os.Itens.Any())
-                throw new Exception("A Ordem de Serviço deve conter pelo menos um serviço.");
+                throw new InvalidOperationException("A Ordem de Serviço deve ter pelo menos um item.");
 
-            // 3. Cálculos Automáticos (Requisito 4.1)
-            os.ValorTotal = 0;
+            var cliente = _clienteRepo.ObterPorId(os.ClienteId);
+            if (cliente == null || !cliente.Ativo)
+                throw new InvalidOperationException("Cliente inexistente ou inativo.");
+
+            // 2. Processamento Financeiro e de Impostos (Regra 3.3)
+            CalcularFinanceiro(os);
+
+            // 3. Persistência
+            if (os.Id == 0)
+            {
+                os.Status = "ABERTA";
+                os.DataAbertura = DateTime.Now;
+                _osRepo.Adicionar(os, usuarioLogado);
+            }
+            else
+            {
+                var existente = _osRepo.ObterPorId(os.Id);
+                if (existente == null)
+                    throw new KeyNotFoundException("Ordem de Serviço não encontrada.");
+                
+                if (existente.Status == "FINALIZADA" || existente.Status == "CANCELADA")
+                    throw new InvalidOperationException($"Não é permitido alterar uma OS com status {existente.Status}.");
+
+                // Preservar a versão original para a concorrência otimista (Regra 4.2)
+                os.Versao = existente.Versao;
+
+                _osRepo.Atualizar(os, usuarioLogado);
+            }
+        }
+
+        private void CalcularFinanceiro(OrdemServico os)
+        {
             foreach (var item in os.Itens)
             {
-                // Cálculo por item: (Qtd * Valor) + Imposto
-                decimal subtotal = item.Quantidade * item.ValorUnitario;
-                item.ValorTotalItem = subtotal + (subtotal * (item.PercentualImpostoAplicado / 100));
+                var servicoInfo = _servicoRepo.ObterPorId(item.ServicoId);
+                if (servicoInfo == null)
+                    throw new Exception($"Serviço ID {item.ServicoId} não localizado para cálculo.");
+
+                if (item.Quantidade <= 0) item.Quantidade = 1;
+
+                // Aplica o imposto cadastrado no serviço (Regra 3.3)
+                item.PercentualImpostoAplicado = servicoInfo.PercentualImposto;
                 
-                os.ValorTotal += item.ValorTotalItem;
+                decimal subtotal = item.Quantidade * item.ValorUnitario;
+                decimal valorImposto = subtotal * (item.PercentualImpostoAplicado / 100);
+                
+                item.ValorTotalItem = subtotal + valorImposto;
             }
 
-            // 4. Persistência
-            _osRepository.Salvar(os, usuario);
+            os.ValorTotal = os.Itens.Sum(i => i.ValorTotalItem);
+        }
+
+        public IEnumerable<OrdemServico> ListarTodas()
+        {
+            return _osRepo.ListarTodas() ?? new List<OrdemServico>();
+        }
+
+        public OrdemServico ObterPorId(int id)
+        {
+            return _osRepo.ObterPorId(id);
         }
     }
 }
