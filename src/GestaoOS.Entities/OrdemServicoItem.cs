@@ -1,3 +1,5 @@
+using System;
+
 namespace GestaoOS.Entities
 {
     public class OrdemServicoItem
@@ -10,7 +12,18 @@ namespace GestaoOS.Entities
         public decimal PercentualImpostoAplicado { get; set; }
         public decimal ValorTotalItem { get; set; }
 
-        // Propriedade de navegação (opcional para facilitar exibição)
-        public string ServicoNome { get; set; }
+        // Propriedade auxiliar para exibição em Grid, se necessário
+        public string DescricaoServico { get; set; } = string.Empty;
+
+        /// <summary>
+        /// Calcula o valor total do item baseando-se na regra 3.3:
+        /// ValorTotalItem = (Quantidade × ValorUnitario) + imposto
+        /// </summary>
+        public void CalcularTotal()
+        {
+            decimal subtotal = Quantidade * ValorUnitario;
+            decimal valorImposto = subtotal * (PercentualImpostoAplicado / 100);
+            ValorTotalItem = subtotal + valorImposto;
+        }
     }
 }
