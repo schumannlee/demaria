@@ -1,58 +1,54 @@
 using System;
-using System.Drawing;
 using System.Windows.Forms;
+using GestaoOS.Services;
 
 namespace GestaoOS.UI
 {
-    public class FormPrincipal : Form
+    public partial class FormPrincipal : Form
     {
-        public FormPrincipal()
+        private readonly ClienteService _clienteService;
+        private readonly ServicoService _servicoService;
+        private readonly OrdemServicoService _osService;
+
+        public FormPrincipal(
+            ClienteService clienteService, 
+            ServicoService servicoService, 
+            OrdemServicoService osService)
         {
-            this.Text = "Sistema de Gestão de OS - DeMaria";
-            this.Size = new Size(800, 600);
-            this.StartPosition = FormStartPosition.CenterScreen;
+            InitializeComponent();
+            _clienteService = clienteService;
+            _servicoService = servicoService;
+            _osService = osService;
+        }
 
-            var menu = new MenuStrip();
+        private void btnClientes_Click(object sender, EventArgs e)
+        {
+            // Passamos o serviço necessário para o formulário de listagem/cadastro
+            var frm = new FormClientes(_clienteService);
+            frm.MdiParent = this;
+            frm.Show();
+        }
 
-            // --- Menu de Cadastros ---
-            var mnuCadastros = new ToolStripMenuItem("Cadastros");
-            
-            var mnuClientes = new ToolStripMenuItem("Clientes", null, (s, e) => 
-            {
-                using (var frm = new FormClientes())
-                {
-                    frm.ShowDialog();
-                }
-            });
+        private void btnServicos_Click(object sender, EventArgs e)
+        {
+            var frm = new FormServicos(_servicoService);
+            frm.MdiParent = this;
+            frm.Show();
+        }
 
-            var mnuServicos = new ToolStripMenuItem("Serviços", null, (s, e) => 
-            {
-                using (var frm = new FormServicos())
-                {
-                    frm.ShowDialog();
-                }
-            });
+        private void btnNovaOS_Click(object sender, EventArgs e)
+        {
+            // O formulário de OS precisa de múltiplos serviços para funcionar
+            var frm = new FormGerarOS(_osService, _clienteService, _servicoService);
+            frm.MdiParent = this;
+            frm.Show();
+        }
 
-            mnuCadastros.DropDownItems.Add(mnuClientes);
-            mnuCadastros.DropDownItems.Add(mnuServicos);
-
-            // --- Menu de Operações ---
-            var mnuOperacoes = new ToolStripMenuItem("Operações");
-            var mnuOS = new ToolStripMenuItem("Ordens de Serviço", null, (s, e) => 
-            {
-                using (var frm = new FormListagemOS()) 
-                {
-                    frm.ShowDialog();
-                }
-            });
-            mnuOperacoes.DropDownItems.Add(mnuOS);
-
-            // Adicionando itens ao MenuStrip
-            menu.Items.Add(mnuCadastros);
-            menu.Items.Add(mnuOperacoes);
-
-            this.MainMenuStrip = menu;
-            this.Controls.Add(menu);
+        private void btnListarOS_Click(object sender, EventArgs e)
+        {
+            var frm = new FormListagemOS(_osService);
+            frm.MdiParent = this;
+            frm.Show();
         }
     }
 }
