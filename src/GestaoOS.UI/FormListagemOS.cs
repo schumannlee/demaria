@@ -1,77 +1,115 @@
 using System;
-using System.Drawing;
+using System.Linq;
 using System.Windows.Forms;
 using GestaoOS.Services;
-using GestaoOS.Repositories;
-using System.Linq;
+using GestaoOS.Entities;
 
 namespace GestaoOS.UI
 {
     public class FormListagemOS : Form
     {
-        private DataGridView dgvOS;
-        private Button btnNovaOS, btnSair;
-        private readonly OrdemServicoRepository _osRepo;
+        private readonly OrdemServicoService _osService;
+        private readonly ClienteService _clienteService;
+        private readonly ServicoService _servicoService;
+        private DataGridView dgvOrdens;
+        private ToolStrip toolStrip;
 
-        public FormListagemOS()
+        public FormListagemOS(OrdemServicoService osService, ClienteService clienteService, ServicoService servicoService)
         {
-            _osRepo = new OrdemServicoRepository();
+            _osService = osService;
+            _clienteService = clienteService;
+            _servicoService = servicoService;
+            
+            dgvOrdens = new DataGridView();
+            toolStrip = new ToolStrip();
+
             ConfigurarComponentes();
             CarregarDados();
         }
 
         private void ConfigurarComponentes()
         {
-            this.Text = "Consulta de Ordens de Serviço";
-            this.Size = new Size(900, 500);
+            this.Text = "Controle de Ordens de Serviço";
+            this.Size = new System.Drawing.Size(950, 550);
             this.StartPosition = FormStartPosition.CenterParent;
 
-            dgvOS = new DataGridView 
-            { 
-                Dock = DockStyle.Top, 
-                Height = 350, 
-                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
-                AllowUserToAddRows = false,
-                ReadOnly = true,
-                SelectionMode = DataGridViewSelectionMode.FullRowSelect
-            };
-
-            var painelAcoes = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 60, Padding = new Padding(10) };
+            toolStrip = new ToolStrip();
+            var btnNovo = new ToolStripButton("Nova OS", null, BtnNovo_Click);
+            var btnAtualizar = new ToolStripButton("Atualizar Lista", null, (s, e) => CarregarDados());
             
-            btnNovaOS = new Button { Text = "Nova OS", Width = 120, Height = 30 };
-            btnSair = new Button { Text = "Sair", Width = 100, Height = 30 };
+            toolStrip.Items.Add(btnNovo);
+            toolStrip.Items.Add(new ToolStripSeparator());
+            toolStrip.Items.Add(btnAtualizar);
 
-            painelAcoes.Controls.Add(btnNovaOS);
-            painelAcoes.Controls.Add(btnSair);
-
-            this.Controls.Add(dgvOS);
-            this.Controls.Add(painelAcoes);
-
-            btnSair.Click += (s, e) => this.Close();
-            btnNovaOS.Click += (s, e) => {
-                using (var frm = new FormOrdemServico()) {
-                    if (frm.ShowDialog() == DialogResult.OK) CarregarDados();
-                }
+            dgvOrdens = new DataGridView
+            {
+                Dock = DockStyle.Fill,
+                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
+                ReadOnly = true,
+                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+                MultiSelect = false,
+                AllowUserToAddRows = false,
+                BackgroundColor = System.Drawing.Color.WhiteSmoke
             };
+
+            dgvOrdens.CellDoubleClick += DgvOrdens_CellDoubleClick;
+
+            this.Controls.Add(dgvOrdens);
+            this.Controls.Add(toolStrip);
         }
 
         private void CarregarDados()
         {
             try
             {
-                var lista = _osRepo.ListarTodas();
-                // Mapeamento simples para exibição amigável na Grid
-                dgvOS.DataSource = lista.Select(o => new {
-                    o.Id,
-                    Cliente = o.ClienteId, // Aqui o ideal seria o Nome, mas usaremos o ID para simplificar o ADO puro
-                    Data = o.DataAbertura,
-                    o.Status,
-                    Total = o.ValorTotal.ToString("C2")
-                }).ToList();
+                var lista = _osService.ListarTodas().ToList();
+                dgvOrdens.DataSource = null;
+                dgvOrdens.DataSource = lista;
+
+                if (dgvOrdens.Columns.Count > 0)
+                {
+                    if (dgvOrdens.Columns["Id"] != null) dgvOrdens.Columns["Id"].Width = 60;
+                    if (dgvOrdens.Columns["ValorTotal"] != null) 
+                        dgvOrdens.Columns["ValorTotal"].DefaultCellStyle.Format = "C2";
+                    if (dgvOrdens.Columns["DataAbertura"] != null)
+                        dgvOrdens.Columns["DataAbertura"].DefaultCellStyle.Format = "dd/MM/yyyy HH:mm";
+                    
+                    // Oculta campos técnicos e coleções para não poluir o grid
+                    string[] ocultar = { "Versao", "Itens" };
+                    foreach (var col in ocultar)
+                        if (dgvOrdens.Columns[col] != null) dgvOrdens.Columns[col].Visible = false;
+                }
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Erro ao carregar OS: " + ex.Message);
+                MessageBox.Show($"Erro ao carregar lista: {ex.Message}", "Erro", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void BtnNovo_Click(object? sender, EventArgs e)
+        {
+            using (var frm = new FormGerarOS(_osService, _clienteService, _servicoService))
+            {
+                if (frm.ShowDialog() == DialogResult.OK)
+                    CarregarDados();
+            }
+        }
+
+        private void DgvOrdens_CellDoubleClick(object? sender, DataGridViewCellEventArgs e)
+        {
+            if (e.RowIndex < 0) return;
+
+            var osSimples = dgvOrdens.Rows[e.RowIndex].DataBoundItem as OrdemServico;
+            if (osSimples != null)
+            {
+                // Busca a OS completa (com itens e versão atualizada do banco)
+                var osCompleta = _osService.ObterPorId(osSimples.Id);
+                
+                using (var frm = new FormGerarOS(_osService, _clienteService, _servicoService, osCompleta))
+                {
+                    if (frm.ShowDialog() == DialogResult.OK)
+                        CarregarDados();
+                }
             }
         }
     }
