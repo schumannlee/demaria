@@ -1,5 +1,4 @@
 using System;
-using System.Drawing;
 using System.Windows.Forms;
 using GestaoOS.Entities;
 using GestaoOS.Services;
@@ -8,92 +7,66 @@ namespace GestaoOS.UI
 {
     public class FormCadastroServico : Form
     {
-        private TextBox txtDescricao, txtValorBase;
-        private CheckBox chkAtivo;
-        private Button btnSalvar, btnCancelar;
-        private readonly ServicoService _servicoService;
-        private Servico _servico;
+        private readonly ServicoService _service;
+        private readonly Servico? _servicoExistente;
 
-        public FormCadastroServico(ServicoService servicoService, Servico? servico = null)
+        private TextBox txtDescricao = null!;
+        private NumericUpDown numValor = null!;
+        private NumericUpDown numImposto = null!;
+        private Button btnSalvar = null!;
+
+        public FormCadastroServico(ServicoService service, Servico? servico = null)
         {
-            _servicoService = servicoService;
-            // Inicializa uma nova entidade caso seja inclusão
-            _servico = servico ?? new Servico 
-            { 
-                Descricao = string.Empty, 
-                ValorBase = 0, 
-                Ativo = true 
-            };
-
+            _service = service;
+            _servicoExistente = servico;
             ConfigurarComponentes();
-            if (servico != null) PreencherCampos();
+            if (_servicoExistente != null) PreencherDados();
         }
 
         private void ConfigurarComponentes()
         {
-            this.Text = _servico.Id == 0 ? "Novo Serviço" : "Editar Serviço";
-            this.Size = new Size(400, 250);
-            this.FormBorderStyle = FormBorderStyle.FixedDialog;
-            this.MaximizeBox = false;
-            this.MinimizeBox = false;
+            this.Text = "Cadastro de Serviço";
+            this.Size = new System.Drawing.Size(400, 300);
             this.StartPosition = FormStartPosition.CenterParent;
 
             var lblDesc = new Label { Text = "Descrição:", Left = 20, Top = 20, AutoSize = true };
-            txtDescricao = new TextBox { Left = 120, Top = 20, Width = 230 };
+            txtDescricao = new TextBox { Left = 20, Top = 40, Width = 340 };
 
-            var lblValor = new Label { Text = "Valor Base (R$):", Left = 20, Top = 60, AutoSize = true };
-            txtValorBase = new TextBox { Left = 120, Top = 60, Width = 100 };
+            var lblVal = new Label { Text = "Valor Base (R$):", Left = 20, Top = 80, AutoSize = true };
+            numValor = new NumericUpDown { Left = 20, Top = 100, Width = 150, DecimalPlaces = 2, Maximum = 100000 };
 
-            chkAtivo = new CheckBox { Text = "Serviço Ativo", Left = 120, Top = 100, Checked = true, AutoSize = true };
+            var lblImp = new Label { Text = "Imposto (%):", Left = 210, Top = 80, AutoSize = true };
+            numImposto = new NumericUpDown { Left = 210, Top = 100, Width = 150, DecimalPlaces = 2, Maximum = 100 };
 
-            btnSalvar = new Button { Text = "Salvar", Left = 140, Top = 160, Width = 100 };
-            btnCancelar = new Button { Text = "Cancelar", Left = 250, Top = 160, Width = 100 };
-
-            this.Controls.AddRange(new Control[] { 
-                lblDesc, txtDescricao, lblValor, txtValorBase, chkAtivo, btnSalvar, btnCancelar 
-            });
-
+            btnSalvar = new Button { Text = "Salvar", Left = 260, Top = 180, Width = 100, Height = 35 };
             btnSalvar.Click += BtnSalvar_Click;
-            btnCancelar.Click += (s, e) => this.Close();
-            
-            this.AcceptButton = btnSalvar;
+
+            this.Controls.AddRange(new Control[] { lblDesc, txtDescricao, lblVal, numValor, lblImp, numImposto, btnSalvar });
         }
 
-        private void PreencherCampos()
+        private void PreencherDados()
         {
-            txtDescricao.Text = _servico.Descricao;
-            txtValorBase.Text = _servico.ValorBase.ToString("N2");
-            chkAtivo.Checked = _servico.Ativo;
+            txtDescricao.Text = _servicoExistente!.Descricao;
+            numValor.Value = _servicoExistente.ValorBase;
+            numImposto.Value = _servicoExistente.PercentualImposto;
         }
 
         private void BtnSalvar_Click(object? sender, EventArgs e)
         {
             try
             {
-                // Validação simples de entrada numérica
-                if (!decimal.TryParse(txtValorBase.Text, out decimal valor))
-                {
-                    MessageBox.Show("Por favor, insira um valor numérico válido para o preço.", "Erro de Formatação", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return;
-                }
+                var s = _servicoExistente ?? new Servico();
+                s.Descricao = txtDescricao.Text;
+                s.ValorBase = numValor.Value;
+                s.PercentualImposto = numImposto.Value;
 
-                _servico.Descricao = txtDescricao.Text.Trim();
-                _servico.ValorBase = valor;
-                _servico.Ativo = chkAtivo.Checked;
-
-                _servicoService.Salvar(_servico);
-
+                _service.Salvar(s);
                 MessageBox.Show("Serviço salvo com sucesso!", "Sucesso", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 this.DialogResult = DialogResult.OK;
-                this.Close();
-            }
-            catch (ArgumentException ex)
-            {
-                MessageBox.Show(ex.Message, "Validação", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Erro ao salvar serviço: " + ex.Message, "Erro Crítico", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(ex.Message, "Erro", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
     }

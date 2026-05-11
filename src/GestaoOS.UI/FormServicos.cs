@@ -6,100 +6,52 @@ using GestaoOS.Entities;
 
 namespace GestaoOS.UI
 {
-    public class FormServicos : Form
+    public partial class FormServicos : Form
     {
         private readonly ServicoService _service;
         private DataGridView dgvServicos;
-        private ToolStrip toolStrip;
 
         public FormServicos(ServicoService service)
         {
             _service = service;
-            // Inicialização para evitar aviso CS8618
             dgvServicos = new DataGridView();
-            toolStrip = new ToolStrip();
-            
-            ConfigurarComponentes();
+            ConfigurarTela();
             CarregarDados();
         }
 
-        private void ConfigurarComponentes()
+        private void ConfigurarTela()
         {
-            this.Text = "Gestão de Serviços";
+            this.Text = "Cadastro de Serviços";
             this.Size = new System.Drawing.Size(700, 450);
-            this.StartPosition = FormStartPosition.CenterParent;
 
-            // Barra de Ferramentas
-            toolStrip = new ToolStrip();
-            var btnNovo = new ToolStripButton("Novo Serviço", null, BtnNovo_Click);
-            var btnAtualizar = new ToolStripButton("Atualizar Lista", null, (s, e) => CarregarDados());
-            toolStrip.Items.Add(btnNovo);
-            toolStrip.Items.Add(new ToolStripSeparator());
-            toolStrip.Items.Add(btnAtualizar);
+            var ts = new ToolStrip();
+            ts.Items.Add(new ToolStripButton("Novo Serviço", null, (s, e) => AbrirCadastro()));
+            ts.Items.Add(new ToolStripButton("Editar", null, (s, e) => AbrirCadastro(ObterSelecionado())));
 
-            // Grid de Serviços
-            dgvServicos = new DataGridView
-            {
-                Dock = DockStyle.Fill,
-                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
-                ReadOnly = true,
-                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-                MultiSelect = false,
-                AllowUserToAddRows = false,
-                BackgroundColor = System.Drawing.Color.WhiteSmoke
-            };
-
-            // Evento para editar
-            dgvServicos.CellDoubleClick += DgvServicos_CellDoubleClick;
+            dgvServicos = new DataGridView { Dock = DockStyle.Fill, ReadOnly = true, SelectionMode = DataGridViewSelectionMode.FullRowSelect, AllowUserToAddRows = false };
+            dgvServicos.CellDoubleClick += (s, e) => AbrirCadastro(ObterSelecionado());
 
             this.Controls.Add(dgvServicos);
-            this.Controls.Add(toolStrip);
+            this.Controls.Add(ts);
         }
 
         private void CarregarDados()
         {
-            try
-            {
-                // Buscamos via Service para garantir a lógica de negócio
-                var lista = _service.ListarTodos().ToList();
-                dgvServicos.DataSource = lista;
+            dgvServicos.DataSource = _service.ListarTodos().ToList();
+        }
 
-                if (dgvServicos.Columns.Count > 0)
-                {
-                    if (dgvServicos.Columns["Id"] != null) dgvServicos.Columns["Id"].Width = 50;
-                    if (dgvServicos.Columns["PrecoUnitario"] != null) 
-                        dgvServicos.Columns["PrecoUnitario"].DefaultCellStyle.Format = "C2";
-                }
-            }
-            catch (Exception ex)
+        private void AbrirCadastro(Servico? s = null)
+        {
+            using (var frm = new FormCadastroServico(_service, s))
             {
-                MessageBox.Show($"Erro ao carregar serviços: {ex.Message}", "Erro", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                if (frm.ShowDialog() == DialogResult.OK) CarregarDados();
             }
         }
 
-        private void BtnNovo_Click(object? sender, EventArgs e)
+        private Servico? ObterSelecionado()
         {
-            // Nota: Criaremos o FormCadastroServico a seguir
-            using (var frm = new FormCadastroServico(_service, null))
-            {
-                if (frm.ShowDialog() == DialogResult.OK)
-                    CarregarDados();
-            }
-        }
-
-        private void DgvServicos_CellDoubleClick(object? sender, DataGridViewCellEventArgs e)
-        {
-            if (e.RowIndex < 0) return;
-
-            var servico = dgvServicos.Rows[e.RowIndex].DataBoundItem as Servico;
-            if (servico != null)
-            {
-                using (var frm = new FormCadastroServico(_service, servico))
-                {
-                    if (frm.ShowDialog() == DialogResult.OK)
-                        CarregarDados();
-                }
-            }
+            if (dgvServicos.SelectedRows.Count == 0) return null;
+            return dgvServicos.SelectedRows[0].DataBoundItem as Servico;
         }
     }
 }
