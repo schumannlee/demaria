@@ -7,7 +7,8 @@ namespace GestaoOS.Repositories.Interfaces
     {
         void Adicionar(Servico servico);
         void Atualizar(Servico servico);
-        Servico ObterPorId(int id);
+        Servico? ObterPorId(int id);
         IEnumerable<Servico> ListarAtivos();
+        void Deletar(int id);
     }
 }

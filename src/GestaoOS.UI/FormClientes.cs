@@ -1,78 +1,97 @@
 using System;
-using System.Drawing;
+using System.Linq;
 using System.Windows.Forms;
 using GestaoOS.Services;
-using GestaoOS.Repositories;
-using System.Linq;
+using GestaoOS.Entities;
 
 namespace GestaoOS.UI
 {
     public class FormClientes : Form
     {
+        private readonly ClienteService _service;
         private DataGridView dgvClientes;
-        private Button btnNovo, btnSair;
-        private readonly ClienteService _clienteService;
-        private readonly ClienteRepository _clienteRepository;
+        private ToolStrip toolStrip;
 
-        public FormClientes()
+        public FormClientes(ClienteService service)
         {
-            _clienteRepository = new ClienteRepository();
-            _clienteService = new ClienteService(_clienteRepository);
-            ConfigurarTela();
-            AtualizarGrid();
+            _service = service;
+            ConfigurarComponentes();
+            CarregarDados();
         }
 
-        private void ConfigurarTela()
+        private void ConfigurarComponentes()
         {
-            this.Text = "Cadastro de Clientes";
-            this.Size = new Size(800, 450);
+            this.Text = "Gestão de Clientes";
+            this.Size = new System.Drawing.Size(800, 500);
             this.StartPosition = FormStartPosition.CenterParent;
 
-            dgvClientes = new DataGridView 
-            { 
-                Dock = DockStyle.Top, 
-                Height = 300, 
+            // Barra de Ferramentas
+            toolStrip = new ToolStrip();
+            var btnNovo = new ToolStripButton("Novo Cliente", null, BtnNovo_Click);
+            var btnAtualizar = new ToolStripButton("Atualizar Lista", null, (s, e) => CarregarDados());
+            toolStrip.Items.Add(btnNovo);
+            toolStrip.Items.Add(new ToolStripSeparator());
+            toolStrip.Items.Add(btnAtualizar);
+
+            // Grid
+            dgvClientes = new DataGridView
+            {
+                Dock = DockStyle.Fill,
                 AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
-                AllowUserToAddRows = false,
                 ReadOnly = true,
-                SelectionMode = DataGridViewSelectionMode.FullRowSelect
+                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+                MultiSelect = false,
+                AllowUserToAddRows = false,
+                BackgroundColor = System.Drawing.Color.White
             };
 
-            var painelAcoes = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 60, Padding = new Padding(10) };
-            
-            btnNovo = new Button { Text = "Novo Cliente", Width = 120, Height = 30 };
-            btnSair = new Button { Text = "Sair", Width = 100, Height = 30 };
-
-            painelAcoes.Controls.Add(btnNovo);
-            painelAcoes.Controls.Add(btnSair);
+            // Evento para editar ao dar clique duplo
+            dgvClientes.CellDoubleClick += DgvClientes_CellDoubleClick;
 
             this.Controls.Add(dgvClientes);
-            this.Controls.Add(painelAcoes);
-
-            btnSair.Click += (s, e) => this.Close();
-            btnNovo.Click += BtnNovo_Click;
+            this.Controls.Add(toolStrip);
         }
 
-        private void AtualizarGrid()
+        private void CarregarDados()
         {
             try
             {
-                var clientes = _clienteRepository.ListarTodos();
-                dgvClientes.DataSource = clientes.ToList();
+                var dados = _service.ObterTodos().ToList();
+                dgvClientes.DataSource = dados;
+
+                // Ajuste de cabeçalhos
+                if (dgvClientes.Columns.Count > 0)
+                {
+                    if (dgvClientes.Columns["Id"] != null) dgvClientes.Columns["Id"].Width = 50;
+                    if (dgvClientes.Columns["Ativo"] != null) dgvClientes.Columns["Ativo"].Width = 60;
+                }
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Erro ao carregar clientes: " + ex.Message);
+                MessageBox.Show($"Erro ao carregar clientes: {ex.Message}", "Erro", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
-        private void BtnNovo_Click(object sender, EventArgs e)
+        private void BtnNovo_Click(object? sender, EventArgs e)
         {
-            using (var frm = new FormCadastroCliente())
+            using (var frm = new FormCadastroCliente(_service, null))
             {
                 if (frm.ShowDialog() == DialogResult.OK)
+                    CarregarDados();
+            }
+        }
+
+        private void DgvClientes_CellDoubleClick(object? sender, DataGridViewCellEventArgs e)
+        {
+            if (e.RowIndex < 0) return;
+
+            var cliente = dgvClientes.Rows[e.RowIndex].DataBoundItem as Cliente;
+            if (cliente != null)
+            {
+                using (var frm = new FormCadastroCliente(_service, cliente))
                 {
-                    AtualizarGrid();
+                    if (frm.ShowDialog() == DialogResult.OK)
+                        CarregarDados();
                 }
             }
         }

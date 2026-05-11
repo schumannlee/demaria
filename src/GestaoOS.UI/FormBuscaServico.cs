@@ -1,69 +1,45 @@
 using System;
-using System.Drawing;
 using System.Windows.Forms;
+using GestaoOS.Repositories.Interfaces;
 using GestaoOS.Entities;
-using GestaoOS.Repositories;
-using System.Linq;
 
 namespace GestaoOS.UI
 {
     public class FormBuscaServico : Form
     {
+        private readonly IServicoRepository _repo;
         private DataGridView dgvServicos;
-        private TextBox txtBusca;
         private Button btnSelecionar;
-        private readonly ServicoRepository _servicoRepo;
-        
-        public Servico ServicoSelecionado { get; private set; }
+        public Servico? ServicoSelecionado { get; private set; }
 
-        public FormBuscaServico()
+        public FormBuscaServico(IServicoRepository repo)
         {
-            _servicoRepo = new ServicoRepository();
+            _repo = repo;
             ConfigurarComponentes();
             CarregarServicos();
         }
 
         private void ConfigurarComponentes()
         {
-            this.Text = "Selecionar Serviço";
-            this.Size = new Size(500, 400);
+            this.Text = "Buscar Serviço";
+            this.Size = new System.Drawing.Size(500, 350);
             this.StartPosition = FormStartPosition.CenterParent;
-            this.FormBorderStyle = FormBorderStyle.FixedDialog;
 
-            txtBusca = new TextBox { Left = 20, Top = 20, Width = 340 };
-            txtBusca.TextChanged += (s, e) => CarregarServicos(txtBusca.Text);
-
-            dgvServicos = new DataGridView 
-            { 
-                Left = 20, Top = 55, Width = 445, Height = 250,
-                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
-                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-                MultiSelect = false,
-                AllowUserToAddRows = false,
-                ReadOnly = true
-            };
-
-            btnSelecionar = new Button { Text = "Selecionar", Left = 365, Top = 320, Width = 100 };
+            dgvServicos = new DataGridView { Dock = DockStyle.Top, Height = 250, SelectionMode = DataGridViewSelectionMode.FullRowSelect, MultiSelect = false };
+            btnSelecionar = new Button { Text = "Selecionar", Dock = DockStyle.Fill, Height = 40 };
             btnSelecionar.Click += BtnSelecionar_Click;
 
-            this.Controls.AddRange(new Control[] { txtBusca, dgvServicos, btnSelecionar });
+            this.Controls.Add(btnSelecionar);
+            this.Controls.Add(dgvServicos);
         }
 
-        private void CarregarServicos(string filtro = "")
-        {
-            var lista = _servicoRepo.ListarAtivos();
-            if (!string.IsNullOrWhiteSpace(filtro))
-            {
-                lista = lista.Where(s => s.Nome.IndexOf(filtro, StringComparison.OrdinalIgnoreCase) >= 0);
-            }
-            dgvServicos.DataSource = lista.ToList();
-        }
+        private void CarregarServicos() => dgvServicos.DataSource = _repo.ListarAtivos();
 
-        private void BtnSelecionar_Click(object sender, EventArgs e)
+        private void BtnSelecionar_Click(object? sender, EventArgs e)
         {
-            if (dgvServicos.SelectedRows.Count > 0)
+            if (dgvServicos.CurrentRow?.DataBoundItem is Servico s)
             {
-                ServicoSelecionado = (Servico)dgvServicos.SelectedRows[0].DataBoundItem;
+                ServicoSelecionado = s;
                 this.DialogResult = DialogResult.OK;
                 this.Close();
             }
